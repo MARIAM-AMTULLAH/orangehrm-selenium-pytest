@@ -1,0 +1,49 @@
+name: OrangeHRM UI tests
+
+# Runs on demand from the Actions tab. The public OrangeHRM demo site can be
+# slow or reset, so the suite is started manually rather than on every push.
+on:
+  workflow_dispatch:
+    inputs:
+      marker:
+        description: "Pytest marker to run (empty = all tests). e.g. smoke, login, admin, pim, leave, recruitment"
+        required: false
+        default: ""
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      HEADLESS: "true"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Install dependencies
+        run: pip install -r requirements.txt
+
+      # Chrome is preinstalled on GitHub's Ubuntu runners; Selenium Manager fetches the matching driver.
+      - name: Run tests
+        run: |
+          mkdir -p reports
+          if [ -n "${{ github.event.inputs.marker }}" ]; then
+            pytest -m "${{ github.event.inputs.marker }}" --html=reports/report.html --self-contained-html
+          else
+            pytest --html=reports/report.html --self-contained-html
+          fi
+
+      - name: Upload HTML report and failure screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-report
+          path: |
+            reports/
+            screenshots/
+          retention-days: 30
+          if-no-files-found: ignore
